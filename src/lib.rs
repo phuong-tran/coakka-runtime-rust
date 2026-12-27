@@ -455,7 +455,7 @@ impl RuntimeHost {
         spec: ConnectorStartSpec,
         runtime_lib_path: impl AsRef<str>,
     ) -> Result<Self> {
-        let resolved_path = RuntimeLibraryResolver::resolve(runtime_lib_path.as_ref())?;
+        let resolved_path = RuntimeLibraryResolver::select(runtime_lib_path.as_ref())?;
         let lib = NativeLibrary::open(&resolved_path)?;
         let system_name = CString::new(spec.system_name.clone())
             .map_err(|_| CoAkkaError::InvalidArgument("system_name contains NUL".to_string()))?;
@@ -567,7 +567,7 @@ impl RuntimeHost {
         let inner = Arc::new(RuntimeInner {
             lib,
             runtime,
-            runtime_lib_path: resolved_path,
+            runtime_lib_path: resolved_path.path,
             closed: AtomicBool::new(false),
             transport_mu: Mutex::new(()),
             submit_mu: Mutex::new(()),

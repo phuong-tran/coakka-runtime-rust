@@ -4,7 +4,7 @@
 
 **Your work. Your language. Connected.**
 
-CoAkka Runtime for Rust 3.4.1 lets you register handlers by name, send requests
+CoAkka Runtime for Rust 3.4.2 lets you register handlers by name, send requests
 and one-way events, and receive replies or deadletters. A Rust service can
 talk to services in other languages using the same routing rules.
 
@@ -18,6 +18,7 @@ talk to services in other languages using the same routing rules.
 - [Overview](#overview)
 - [Install and quickstart](#install-and-quickstart)
 - [Compatibility and versions](#compatibility-and-versions)
+  - [Reading the version](#reading-the-version)
 - [Upgrade or migrate](#upgrade-or-migrate)
 - [Features and guides](#features-and-guides)
   - [Connection strategy](#connection-strategy)
@@ -48,42 +49,18 @@ for network, security and resource controls.
 
 ## Install and quickstart
 
-Install Rust 1.77.2 or newer. The crate contains the Rust source.
-Download the matching [Core 3.4 SDK and checksums](https://github.com/phuong-tran/coakka-publish/tree/main/coakka-runtime/native/releases/3.4%2B2af7d7bbff82400ef7a4193ea74e764c67c8e5e8).
-The SDK archive SHA-256 is
-`79e06520d250fb234ee3d8dc6413b65d10649dddf54840b55e13045a15395d0a`.
-The crate's `native-lock.json` lists the SHA-256 of each platform image.
-Cargo builds without downloading the SDK. Install the native library
-before running the program.
-
-On Linux ARM64, start in a new directory containing the verified archive.
+Use Rust 1.77.2 or newer and the standard linker for your target. On Windows
+use the MSVC toolchain. Cargo selects the native package for your target
+and verifies it against the connector's locked SDK during the build.
+You can run the example without installing a separate SDK.
 
 ```sh
-tar -xzf coakka-runtime-native-v2-3.4.tar.gz
-export COAKKA_RUNTIME_LIB="$PWD/coakka-runtime-native-v2-3.4/native/linux-aarch64/libcoakka_runtime_v2.so"
 cargo new --bin hello
 cd hello
-cargo add coakka-runtime-rust@=3.4.1
+cargo add coakka-runtime-rust@=3.4.2
 ```
 
-On other platforms set `COAKKA_RUNTIME_LIB` to the absolute path to the
-corresponding file in the table below. On Windows use the MSVC toolchain
-and set `$env:COAKKA_RUNTIME_LIB` in PowerShell. For example, from the
-directory containing the extracted SDK on Windows x64, run
-
-```powershell
-$env:COAKKA_RUNTIME_LIB = (Resolve-Path './coakka-runtime-native-v2-3.4/native/windows-x86_64/libcoakka_runtime_v2.dll').Path
-```
-
-To build from the [source repository](https://github.com/phuong-tran/coakka-runtime-rust), clone it beside your
-`hello` project. In place of the registry command, run
-`cargo add --path ../coakka-runtime-rust` from `hello`.
-The same native SDK is required for both installation methods.
-
-For desktop apps, see [CoAkka Tauri Intents](https://github.com/phuong-tran/coakka-runtime-tauri) for the paired Rust dependency and WebView command example.
-
-Choose `windows-aarch64` for a Windows ARM64 process. Replace `src/main.rs`
-with the following program.
+Replace `src/main.rs` with the following program.
 
 ```rust
 use coakka_runtime::{ConnectorStartSpec, DeliveryHint, PayloadIdentity, RouteSpec, RuntimeHost};
@@ -123,9 +100,14 @@ host waits for the reader to finish. Keep callbacks bounded.
 
 ## Compatibility and versions
 
-Rust 2021, connector **3.4.1**, Core **3.4**, ABI **1**. The first two
-numbers select the Core generation and the third is the connector
-revision. Use Core build `2af7d7bbff82400ef7a4193ea74e764c67c8e5e8`.
+### Reading the version
+
+In `3.4.2`, the first two numbers identify Core generation `3.4`. The final
+`2` means this is the second Rust connector revision for that Core.
+A connector revision can change packaging while keeping the same Core and ABI.
+
+Rust 2021, Core ABI `1`, build `2af7d7bbff82400ef7a4193ea74e764c67c8e5e8`.
+The connector's `native-lock.json` records the image hashes.
 
 | Target under `native/` | Library | Runtime floor |
 | --- | --- | --- |
@@ -136,11 +118,11 @@ revision. Use Core build `2af7d7bbff82400ef7a4193ea74e764c67c8e5e8`.
 
 ## Upgrade or migrate
 
-To move from a `coakka-runtime-rs` path dependency, replace its entry with
-`coakka-runtime-rust = "=3.4.1"` under `[dependencies]`. Keep
-`use coakka_runtime`. Run `cargo check` and commit your updated Cargo.lock.
-The old archive included native images. Deploy the matching SDK library
-separately with this crate and restart your application.
+Replace a `coakka-runtime-rs` path dependency or a `3.4.1` registry pin
+with `coakka-runtime-rust = "=3.4.2"` under `[dependencies]`. Keep
+`use coakka_runtime`. Remove `COAKKA_RUNTIME_LIB` and any older deployed
+library to use the new default. Run `cargo check` and commit `Cargo.lock`.
+Existing applications can still select an explicit library.
 
 ## Features and guides
 
@@ -192,9 +174,15 @@ See [lane ownership and grants](https://github.com/phuong-tran/coakka-samples/bl
 
 ## Deployment
 
-For deployment on a server, in a container or on an edge device, copy
-the matching `native/<target>/<library>` tree beside the executable.
-Keep the SDK license material with the file. The application can supply
+`cargo run` uses the matching image in Cargo's build output. To ship the
+application on a server, in a container or on an edge device, run
+`cargo build --release --message-format=json`. Find the connector's
+`build-script-executed` message and copy the `native/` directory under
+`out_dir` beside the executable. Keep the native license and notices.
+The deployed `native/<target>/<library>` takes priority over Cargo's build
+output. Automatic selection verifies the locked image before loading it.
+
+The application can supply
 an explicit path through `RuntimeHost::start_with_runtime_lib`.
 An explicit path takes precedence over `COAKKA_RUNTIME_LIB`, which takes
 precedence over the executable-relative path. An invalid selection fails.
@@ -211,10 +199,12 @@ Use `host.runtime_lib_path()` to inspect the selected file and
 
 ## Sponsorship
 
-[Sponsor CoAkka on GitHub](https://github.com/sponsors/phuong-tran).
+Support CoAkka through [GitHub Sponsors](https://github.com/sponsors/phuong-tran)
+or [Ko-fi](https://ko-fi.com/phuongnamtran).
+
 For sponsorship or licensing, contact [contact@coakka.io](mailto:contact@coakka.io).
 
 ## License
 
-The Rust source is licensed under Apache-2.0. The separate native SDK has
+The Rust source is licensed under Apache-2.0. The bundled native library has
 its own terms. See the [license map](https://github.com/phuong-tran/coakka-samples/blob/main/docs/common/package-licensing.md).

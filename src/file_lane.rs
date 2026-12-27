@@ -543,7 +543,7 @@ impl FileLane {
         owner: Option<LaneOwnerConfig>,
         runtime_path: &str,
     ) -> Result<Self> {
-        let lib = NativeLibrary::open(&RuntimeLibraryResolver::resolve(runtime_path)?)?;
+        let lib = NativeLibrary::open(&RuntimeLibraryResolver::select(runtime_path)?)?;
         if lib.file_lane_create.is_none()
             || lib.file_lane_destroy.is_none()
             || lib.file_lane_start.is_none()
@@ -660,7 +660,7 @@ impl FileLane {
     }
     /// Computes exact source identity synchronously.
     pub fn sha256(path: impl AsRef<Path>, runtime_path: impl AsRef<str>) -> Result<FileDigest> {
-        let lib = NativeLibrary::open(&RuntimeLibraryResolver::resolve(runtime_path.as_ref())?)?;
+        let lib = NativeLibrary::open(&RuntimeLibraryResolver::select(runtime_path.as_ref())?)?;
         let f = lib.file_sha256_path.ok_or_else(|| {
             CoAkkaError::Native("native runtime does not export file-lane ABI".into())
         })?;

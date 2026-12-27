@@ -7,56 +7,14 @@ use crate::{
     transport, CoAkkaError, NativeHostHandles, NativeRuntimeConfigView, NativeRuntimeInfo, Result,
     ABI_VERSION,
 };
-use std::env;
 use std::ffi::{c_int, c_void};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-/// Resolves the application's bundled native image or an explicit selection.
-pub struct RuntimeLibraryResolver;
-impl RuntimeLibraryResolver {
-    /// Returns a canonical existing image path; a present invalid override fails.
-    ///
-    /// Empty input means COAKKA_RUNTIME_LIB if present, otherwise exactly the
-    /// canonical executable directory's `native/<target>/<product filename>`.
-    /// The application packager owns that resource layout. No source crate,
-    /// sibling repo,
-    /// old filename, working-directory or system-library fallback is attempted.
-    /// Bundle resources elsewhere by supplying their exact path explicitly.
-    /// Installation directories must be trusted and stable while loading;
-    /// containment/ABI checks are not signatures or protection against a
-    /// concurrent hostile replacement of an application file.
-    pub fn resolve(explicit_path: &str) -> Result<PathBuf> {
-        if !explicit_path.is_empty() {
-            return require_existing_library(Path::new(explicit_path));
-        }
-        if let Some(path) = env::var_os("COAKKA_RUNTIME_LIB") {
-            if path.is_empty() {
-                return Err(CoAkkaError::InvalidArgument(
-                    "COAKKA_RUNTIME_LIB is empty".into(),
-                ));
-            }
-            return require_existing_library(Path::new(&path));
-        }
-        // Deployment lookup occurs at host/lane construction, never on a request
-        // hot path. No build-machine path is retained in the compiled connector.
-        let executable = env::current_exe()
-            .and_then(fs::canonicalize)
-            .map_err(|_| CoAkkaError::Io("application executable is unavailable".into()))?;
-        let root = executable
-            .parent()
-            .ok_or_else(|| CoAkkaError::Io("application directory is unavailable".into()))?;
-        let (target, filename) = package_target()?;
-        let selected = require_existing_library(&root.join("native").join(target).join(filename))?;
-        if !selected.starts_with(root) {
-            return Err(CoAkkaError::Native(
-                "packaged runtime image escapes its application directory".into(),
-            ));
-        }
-        Ok(selected)
-    }
-}
+#[path = "bundled_image.rs"]
+mod bundled_image;
+pub use bundled_image::RuntimeLibraryResolver;
 
 fn require_existing_library(path: &Path) -> Result<PathBuf> {
     if !path.is_file() {
@@ -66,20 +24,6 @@ fn require_existing_library(path: &Path) -> Result<PathBuf> {
     }
     fs::canonicalize(path)
         .map_err(|error| CoAkkaError::Io(format!("resolve runtime image: {error}")))
-}
-
-fn package_target() -> Result<(&'static str, &'static str)> {
-    // These are compiler target identifiers, not runtime OS/capability probes.
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => Ok(("macos-aarch64", "libcoakka_runtime_v2.dylib")),
-        ("linux", "aarch64") => Ok(("linux-aarch64", "libcoakka_runtime_v2.so")),
-        ("linux", "x86_64") => Ok(("linux-x86_64", "libcoakka_runtime_v2.so")),
-        ("windows", "aarch64") => Ok(("windows-aarch64", "libcoakka_runtime_v2.dll")),
-        ("windows", "x86_64") => Ok(("windows-x86_64", "libcoakka_runtime_v2.dll")),
-        _ => Err(CoAkkaError::Native(
-            "unsupported runtime package target".into(),
-        )),
-    }
 }
 
 #[derive(Clone)]
@@ -175,21 +119,29 @@ impl NativeLibrary {
     // All callers pass a canonical path selected by RuntimeLibraryResolver.
     // Path ownership is prepared before opening; publication after validation
     // only copies the fixed symbol table and moves this already-owned path.
-    pub(crate) fn open(path: &Path) -> Result<Self> {
+    pub(crate) fn open(image: &bundled_image::Selection) -> Result<Self> {
+        let path = image.path.as_path();
         static PROCESS_LIBRARY: OnceLock<Mutex<Option<ProcessLibraryIdentity>>> = OnceLock::new();
 
         let mut identity = PROCESS_LIBRARY
             .get_or_init(|| Mutex::new(None))
             .lock()
             .map_err(|_| CoAkkaError::Native("process library mutex poisoned".to_string()))?;
-        if let Some(existing) = identity.as_ref() {
+        if let Some(existing) = identity.as_mut() {
             if existing.path != path {
                 return Err(CoAkkaError::Native(
                     "a different CoAkka runtime image is already loaded".into(),
                 ));
             }
+            // A prior explicit load did not establish the SDK digest.
+            if image.automatic && !existing.verified {
+                image.verify()?;
+                existing.verified = true;
+            }
             return Ok(existing.library.clone());
         }
+        // Keep validation, opening and publication under one bootstrap lock.
+        image.verify()?;
         let selected_path = path.to_path_buf();
         let handle = platform::open_library(path)?;
 
@@ -361,6 +313,7 @@ impl NativeLibrary {
                 *identity = Some(ProcessLibraryIdentity {
                     library: library.clone(),
                     path: selected_path,
+                    verified: image.automatic,
                 });
                 Ok(library)
             }
@@ -420,4 +373,5 @@ impl NativeLibrary {
 struct ProcessLibraryIdentity {
     library: NativeLibrary,
     path: PathBuf,
+    verified: bool,
 }

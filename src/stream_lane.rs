@@ -853,7 +853,7 @@ impl StreamLane {
         owner: Option<LaneOwnerConfig>,
         runtime_path: &str,
     ) -> Result<Self> {
-        let lib = NativeLibrary::open(&RuntimeLibraryResolver::resolve(runtime_path)?)?;
+        let lib = NativeLibrary::open(&RuntimeLibraryResolver::select(runtime_path)?)?;
         if !lib.has_stream_lane() {
             return Err(CoAkkaError::Native(
                 "native runtime does not export the complete stream-lane ABI".into(),

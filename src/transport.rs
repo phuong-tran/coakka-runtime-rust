@@ -464,7 +464,7 @@ impl RuntimeHost {
     pub fn read_runtime_capabilities(
         runtime_lib_path: impl AsRef<str>,
     ) -> Result<RuntimeCapabilitySnapshot> {
-        let path = crate::RuntimeLibraryResolver::resolve(runtime_lib_path.as_ref())?;
+        let path = crate::RuntimeLibraryResolver::select(runtime_lib_path.as_ref())?;
         let library = NativeLibrary::open(&path)?;
         read_capabilities_native(&library)
     }

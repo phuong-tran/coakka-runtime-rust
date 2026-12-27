@@ -1,6 +1,6 @@
 [package]
 name = "coakka-runtime-rust"
-version = "3.4.1"
+version = "3.4.2"
 edition = "2021"
 rust-version = "1.77.2"
 description = "Named requests, replies and events with CoAkka Runtime for Rust"
@@ -23,3 +23,24 @@ path = "src/bin/smoke.rs"
 [[bin]]
 name = "coakka-rust-transport-smoke"
 path = "src/bin/transport_smoke.rs"
+
+[dependencies]
+sha2 = "=0.10.9"
+
+[build-dependencies]
+sha2 = "=0.10.9"
+
+[target.aarch64-apple-darwin.dependencies]
+coakka-runtime-rust-native-macos-aarch64 = "=3.4.2"
+
+[target.x86_64-unknown-linux-gnu.dependencies]
+coakka-runtime-rust-native-linux-x86_64 = "=3.4.2"
+
+[target.aarch64-unknown-linux-gnu.dependencies]
+coakka-runtime-rust-native-linux-aarch64 = "=3.4.2"
+
+[target.x86_64-pc-windows-msvc.dependencies]
+coakka-runtime-rust-native-windows-x86_64 = "=3.4.2"
+
+[target.aarch64-pc-windows-msvc.dependencies]
+coakka-runtime-rust-native-windows-aarch64 = "=3.4.2"
