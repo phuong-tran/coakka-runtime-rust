@@ -1,0 +1,25 @@
+[package]
+name = "coakka-runtime-rust"
+version = "3.4.1"
+edition = "2021"
+rust-version = "1.77.2"
+description = "Named requests, replies and events with CoAkka Runtime for Rust"
+readme = "README.md"
+license = "Apache-2.0"
+repository = "https://github.com/phuong-tran/coakka-runtime-rust"
+documentation = "https://github.com/phuong-tran/coakka-publish/tree/main/docs/coakka-runtime"
+homepage = "https://coakka.io"
+keywords = ["coakka", "runtime", "ffi", "request-reply"]
+categories = ["api-bindings"]
+
+[lib]
+name = "coakka_runtime"
+path = "src/lib.rs"
+
+[[bin]]
+name = "coakka-rust-smoke"
+path = "src/bin/smoke.rs"
+
+[[bin]]
+name = "coakka-rust-transport-smoke"
+path = "src/bin/transport_smoke.rs"
